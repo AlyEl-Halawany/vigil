@@ -22,8 +22,8 @@ defmodule Vigil.Ingest do
   for that device.
   """
   def ingest(device_id, metric, value, at \\ DateTime.utc_now()) when is_number(value) do
-    with {:ok, pid} <- ensure_stream({device_id, metric}) do
-      Stream.push(pid, %{value: value, at: at})
+    with {:ok, pid, limit} <- ensure_stream({device_id, metric}) do
+      Stream.push(pid, %{value: value, at: at}, limit)
     end
   end
 
@@ -40,16 +40,28 @@ defmodule Vigil.Ingest do
     Registry.select(Vigil.Ingest.Registry, [{{:"$1", :"$2", :_}, [], [:"$1"]}])
   end
 
+  # The registry value carries the stream's queue limit, so the hot path reads
+  # the limit without asking the process. Asking it would double the round trips
+  # and make the mailbox impossible to fill, which defeats the check.
   defp ensure_stream(key) do
     case Registry.lookup(Vigil.Ingest.Registry, key) do
+      [{pid, %{max_queue: limit}}] ->
+        {:ok, pid, limit}
+
       [{pid, _}] ->
-        {:ok, pid}
+        {:ok, pid, Stream.default_max_queue()}
 
       [] ->
         case DynamicSupervisor.start_child(Vigil.Ingest.StreamSupervisor, {Stream, key}) do
-          {:ok, pid} -> {:ok, pid}
-          {:error, {:already_started, pid}} -> {:ok, pid}
-          other -> other
+          {:ok, pid} ->
+            [{^pid, %{max_queue: limit}}] = Registry.lookup(Vigil.Ingest.Registry, key)
+            {:ok, pid, limit}
+
+          {:error, {:already_started, pid}} ->
+            {:ok, pid, Stream.default_max_queue()}
+
+          other ->
+            other
         end
     end
   end

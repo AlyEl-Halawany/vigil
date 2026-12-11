@@ -41,11 +41,20 @@ defmodule Vigil.Ingest.Stream do
   end
 
   def start_link(%{key: key} = spec) do
-    GenServer.start_link(__MODULE__, spec, name: via(key))
+    spec = registry_value(spec)
+    GenServer.start_link(__MODULE__, spec, name: {:via, Registry, {Vigil.Ingest.Registry, key, spec}})
   end
 
   def via({device_id, metric} = key) do
     {:via, Registry, {Vigil.Ingest.Registry, {device_id, metric}, key}}
+  end
+
+  @doc "The default queue limit for a stream."
+  def default_max_queue, do: @default_max_queue
+
+  @doc "The registry value for a stream: everything a caller needs before it sends."
+  def registry_value(%{key: key} = spec) do
+    %{key: key, max_queue: Map.get(spec, :max_queue, @default_max_queue)}
   end
 
   @doc """
@@ -53,9 +62,7 @@ defmodule Vigil.Ingest.Stream do
   already longer than its limit, which is the back-pressure signal the ingest
   path turns into a 429 for that device only.
   """
-  def push(pid, sample, timeout \\ 5_000) do
-    limit = limit(pid)
-
+  def push(pid, sample, limit, timeout \\ 5_000) do
     case queue_length(pid) do
       {:ok, length} when length > limit ->
         GenServer.cast(pid, {:drop, 1})
@@ -64,14 +71,6 @@ defmodule Vigil.Ingest.Stream do
       _ ->
         GenServer.call(pid, {:sample, sample}, timeout)
     end
-  end
-
-  # The limit is the stream's own: a device reporting a thousand samples a
-  # second and a device reporting one a minute do not need the same one.
-  defp limit(pid) do
-    GenServer.call(pid, :max_queue)
-  catch
-    :exit, _ -> @default_max_queue
   end
 
   @doc "Returns a snapshot of the stream's counters and recent window."
@@ -87,10 +86,6 @@ defmodule Vigil.Ingest.Stream do
   @impl true
   def init(%{key: key} = spec) do
     {:ok, %__MODULE__{key: key, max_queue: Map.get(spec, :max_queue, @default_max_queue)}}
-  end
-
-  def handle_call(:max_queue, _from, state) do
-    {:reply, state.max_queue, state}
   end
 
   @impl true
@@ -149,6 +144,11 @@ defmodule Vigil.Ingest.Stream do
       breached? = breaches?(rule, sample.value)
 
       case {breached?, Map.get(acc.breaches, rule.id)} do
+        {true, nil} when rule.for_seconds == 0 ->
+          # No window to wait out: the reading itself is the alert.
+          Vigil.Alerts.emit(rule, state.key, sample)
+          put_in(acc.breaches[rule.id], %{since: sample.at, fired: true})
+
         {true, nil} ->
           put_in(acc.breaches[rule.id], %{since: sample.at, fired: false})
 

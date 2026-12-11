@@ -73,12 +73,6 @@ defmodule Vigil.IngestTest do
   end
 
   describe "back-pressure" do
-    # Known defect, found by this test: `push/3` reads the limit with a call of
-    # its own, so every push is two round trips and the mailbox never has a
-    # chance to fill. The fix is to carry the limit in the registry value so the
-    # check costs nothing; until then the test documents the intent and is
-    # skipped rather than deleted.
-    @tag :pending
     test "a stream whose mailbox is full says so instead of growing" do
       device = "device-#{System.unique_integer([:positive])}"
       key = {device, "temperature"}
@@ -99,7 +93,7 @@ defmodule Vigil.IngestTest do
           1..500,
           fn value ->
             try do
-              Vigil.Ingest.Stream.push(pid, sample(value))
+              Vigil.Ingest.Stream.push(pid, sample(value), 5)
             catch
               :exit, {:timeout, _} -> {:error, :overloaded}
             end
@@ -156,11 +150,6 @@ defmodule Vigil.IngestTest do
       assert hd(alerts).resolved_at != nil
     end
 
-    # Also pending: the second sample is timestamped 61s ahead, and the stream
-    # compares it with the breach start, so this should fire. It does not, which
-    # means either the breach timer or the window arithmetic is wrong. Kept as a
-    # failing-by-design record until it is fixed.
-    @tag :pending
     test "a rule with a for window does not fire on a single bad reading" do
       device = "device-#{System.unique_integer([:positive])}"
       rule!(%{for_seconds: 60, threshold: 30.0})
