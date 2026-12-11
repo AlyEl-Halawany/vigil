@@ -32,6 +32,7 @@ defmodule Vigil.Alerts do
     case Repo.insert(Alert.changeset(%Alert{}, attrs)) do
       {:ok, alert} ->
         broadcast(alert)
+        dispatch(alert)
         alert
 
       {:error, changeset} ->
@@ -56,11 +57,37 @@ defmodule Vigil.Alerts do
       |> case do
         {:ok, updated} ->
           broadcast(updated)
+          dispatch(updated)
 
         {:error, changeset} ->
           Logger.error("could not resolve alert: #{inspect(changeset.errors)}")
       end
     end)
+  end
+
+  # Delivery runs under its own supervisor so a notifier that is slow, down or
+  # raising cannot touch the stream that detected the breach. The task is
+  # unsupervised on purpose: a failed page is logged, not retried into a queue
+  # that grows while nobody is watching.
+  defp dispatch(alert) do
+    Task.Supervisor.start_child(Vigil.Alerts.TaskSupervisor, fn ->
+      Enum.each(notifiers(), fn notifier ->
+        try do
+          notifier.deliver(alert)
+        rescue
+          error ->
+            Logger.error(
+              "notifier #{inspect(notifier)} failed for alert #{alert.id}: #{inspect(error)}"
+            )
+        end
+      end)
+    end)
+  end
+
+  defp notifiers do
+    :vigil
+    |> Application.get_env(__MODULE__, [])
+    |> Keyword.get(:notifiers, [Vigil.Alerts.Notifier.Log])
   end
 
   defp broadcast(alert) do

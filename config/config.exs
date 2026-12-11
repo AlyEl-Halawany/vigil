@@ -12,6 +12,10 @@ config :vigil,
   generators: [timestamp_type: :utc_datetime]
 
 # Configures the endpoint
+# Where alerts go once they are recorded. The engine calls every notifier in a
+# task under Vigil.Alerts.TaskSupervisor, so a slow one cannot stall a stream.
+config :vigil, Vigil.Alerts, notifiers: [Vigil.Alerts.Notifier.Log]
+
 config :vigil, VigilWeb.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,
