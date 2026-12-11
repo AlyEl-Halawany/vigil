@@ -103,3 +103,48 @@
 [data-phx-session], [data-phx-teleported-src] { display: contents }
 
 /* This file is for your main application CSS */
+
+/* Vigil's surface. Dense, dark, hairlines only: this page is read at a glance
+   while something is on fire, so values are monospaced and columns are aligned. */
+:root {
+  --bg: #0b0d10;
+  --panel: #101418;
+  --line: #1d232a;
+  --ink: #e6edf3;
+  --muted: #7d8794;
+  --accent: #4da3ff;
+  --firing: #ff5c5c;
+  --resolved: #46b17b;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  margin: 0;
+}
+
+.surface { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.bar { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 24px; }
+.bar h1 { font-size: 20px; font-weight: 600; margin: 2px 0 0; letter-spacing: -0.01em; }
+.micro { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; }
+section { margin-bottom: 32px; }
+section > h2 { margin: 0 0 8px; }
+.grid { width: 100%; border-collapse: collapse; }
+.grid th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+.grid td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.grid tr:hover td { background: var(--panel); }
+.grid .num { text-align: right; }
+.mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-size: 12.5px; }
+.muted { color: var(--muted); }
+.pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); text-transform: uppercase; letter-spacing: 0.06em; }
+.pill.firing { color: var(--firing); border-color: color-mix(in srgb, var(--firing) 40%, transparent); }
+.pill.resolved { color: var(--resolved); border-color: color-mix(in srgb, var(--resolved) 40%, transparent); }
+.rule-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
+.field .input, .field .select { background: var(--panel); border: 1px solid var(--line); color: var(--ink); padding: 6px 8px; border-radius: 4px; font-size: 13px; width: 100%; }
+button.primary { background: var(--accent); color: #05070a; border: 0; padding: 8px 14px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
+button.ghost { background: transparent; border: 1px solid var(--line); color: var(--muted); padding: 3px 9px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+button.ghost:hover { color: var(--ink); border-color: var(--muted); }
+.alert { border: 1px solid var(--line); background: var(--panel); padding: 8px 12px; border-radius: 4px; margin-bottom: 12px; font-size: 13px; }

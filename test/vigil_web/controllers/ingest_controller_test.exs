@@ -1,6 +1,10 @@
 defmodule VigilWeb.IngestControllerTest do
   use VigilWeb.ConnCase, async: false
 
+  # The back-pressure test fills a suspended process's mailbox on purpose, so the
+  # stream logs an unexpected message for each one when it resumes. Expected here.
+  @moduletag capture_log: true
+
   alias Ecto.Adapters.SQL.Sandbox
 
   setup do
