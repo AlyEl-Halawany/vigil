@@ -10,7 +10,6 @@
   --line: #1d232a;
   --ink: #e6edf3;
   --muted: #7d8794;
-  --accent: #4da3ff;
   --firing: #ff5c5c;
   --resolved: #46b17b;
 }
@@ -92,11 +91,13 @@ section > h2 { margin: 0 0 8px; }
   font-family: inherit;
   width: 100%;
 }
-.input:focus, .select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.input:focus, .select:focus { outline: 1px solid var(--ink); border-color: var(--ink); }
 
+/* The primary action is ink on dark rather than a colour: red and green mean
+   firing and resolved here, and nothing else in the page competes with them. */
 button.primary {
-  background: var(--accent);
-  color: #05070a;
+  background: var(--ink);
+  color: var(--bg);
   border: 0;
   padding: 8px 14px;
   border-radius: 4px;
@@ -104,7 +105,7 @@ button.primary {
   font-weight: 600;
   cursor: pointer;
 }
-button.primary:hover { filter: brightness(1.08); }
+button.primary:hover { background: #fff; }
 button.ghost {
   background: transparent;
   border: 1px solid var(--line);
