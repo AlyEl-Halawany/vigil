@@ -25,7 +25,16 @@ defmodule Vigil.Alerts.Alert do
 
   def changeset(alert, attrs) do
     alert
-    |> cast(attrs, [:rule_id, :device_id, :metric, :severity, :value, :state, :fired_at, :resolved_at])
+    |> cast(attrs, [
+      :rule_id,
+      :device_id,
+      :metric,
+      :severity,
+      :value,
+      :state,
+      :fired_at,
+      :resolved_at
+    ])
     |> validate_required([:rule_id, :device_id, :metric, :severity, :state, :fired_at])
     |> foreign_key_constraint(:rule_id)
   end

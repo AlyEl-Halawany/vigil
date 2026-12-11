@@ -26,7 +26,18 @@ defmodule Vigil.IngestTest do
 
   defp rule!(attrs) do
     %Rule{}
-    |> Rule.changeset(Map.merge(%{metric: "temperature", comparator: "gt", threshold: 30.0, for_seconds: 0, severity: "critical"}, attrs))
+    |> Rule.changeset(
+      Map.merge(
+        %{
+          metric: "temperature",
+          comparator: "gt",
+          threshold: 30.0,
+          for_seconds: 0,
+          severity: "critical"
+        },
+        attrs
+      )
+    )
     |> Vigil.Repo.insert!()
     |> tap(fn _ -> Vigil.Alerts.RuleCache.reload() end)
   end
@@ -77,34 +88,29 @@ defmodule Vigil.IngestTest do
       device = "device-#{System.unique_integer([:positive])}"
       key = {device, "temperature"}
 
-      # A stream with a small limit, so the flood reaches it the way a real
-      # slow consumer would rather than needing thousands of callers.
       {:ok, pid} =
         DynamicSupervisor.start_child(
           Vigil.Ingest.StreamSupervisor,
           {Vigil.Ingest.Stream, %{key: key, max_queue: 5}}
         )
 
-      # Fill the mailbox faster than the process can drain it. Each push is a
-      # call with a short timeout, so an overloaded stream answers with an
-      # error rather than blocking the caller forever.
-      results =
-        Task.async_stream(
-          1..500,
-          fn value ->
-            try do
-              Vigil.Ingest.Stream.push(pid, sample(value), 5)
-            catch
-              :exit, {:timeout, _} -> {:error, :overloaded}
-            end
-          end,
-          max_concurrency: 100,
-          timeout: 30_000
-        )
-        |> Enum.map(fn {:ok, result} -> result end)
+      # Suspending the stream is how a slow consumer is simulated without a
+      # timing race: its mailbox fills, and the next caller is told so.
+      :ok = :sys.suspend(pid)
 
-      overloaded = Enum.count(results, &(&1 == {:error, :overloaded}))
-      assert overloaded > 0, "expected the stream to shed load, got none"
+      # Real callers, blocked behind the suspended process, so the mailbox holds
+      # the calls the stream cannot serve yet.
+      callers =
+        for value <- 1..20,
+            do: Task.async(fn -> Vigil.Ingest.Stream.push(pid, sample(value), 5) end)
+
+      Process.sleep(50)
+
+      assert {:error, :overloaded} = Vigil.Ingest.Stream.push(pid, sample(1), 5)
+
+      :ok = :sys.resume(pid)
+      Enum.each(callers, &Task.await(&1, 5_000))
+
       # The stream survived the flood, which is the point of shedding load.
       assert Process.alive?(pid)
     end
@@ -159,7 +165,14 @@ defmodule Vigil.IngestTest do
       refute_receive {:alert, _}, 300
 
       # A reading past the window fires it, because the breach has lasted.
-      assert :ok = Ingest.ingest(device, "temperature", 31.0, DateTime.add(DateTime.utc_now(), 61, :second))
+      assert :ok =
+               Ingest.ingest(
+                 device,
+                 "temperature",
+                 31.0,
+                 DateTime.add(DateTime.utc_now(), 61, :second)
+               )
+
       assert_receive {:alert, %Alert{state: "firing"}}, 2_000
     end
 
@@ -181,8 +194,12 @@ defmodule Vigil.IngestTest do
 
   defp wait_until(fun, attempts \\ 40) do
     cond do
-      fun.() -> :ok
-      attempts == 0 -> flunk("condition never became true")
+      fun.() ->
+        :ok
+
+      attempts == 0 ->
+        flunk("condition never became true")
+
       true ->
         Process.sleep(50)
         wait_until(fun, attempts - 1)
