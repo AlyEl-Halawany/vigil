@@ -61,18 +61,26 @@ defmodule Vigil.Alerts.RuleCache do
     {:reply, :ok, load(state)}
   end
 
+  # The new set is read before the old one is cleared. If the database is down
+  # the previous rules stay in place: stale rules are better than none, because
+  # a stream with no rules silently stops alerting.
   defp load(state) do
-    :ets.delete_all_objects(@table)
+    case fetch() do
+      {:ok, grouped} ->
+        :ets.delete_all_objects(@table)
+        Enum.each(grouped, fn {metric, rules} -> :ets.insert(@table, {metric, rules}) end)
+        state
 
-    Repo.all(from r in Rule, where: r.enabled)
-    |> Enum.group_by(& &1.metric)
-    |> Enum.each(fn {metric, rules} -> :ets.insert(@table, {metric, rules}) end)
+      :error ->
+        state
+    end
+  end
 
-    state
+  defp fetch do
+    {:ok, Repo.all(from r in Rule, where: r.enabled) |> Enum.group_by(& &1.metric)}
   rescue
     # The database may not be up yet when the supervision tree starts. The
-    # cache starts empty and is reloaded; streams evaluate no rules until then,
-    # which is the honest state rather than a crash loop.
-    _ -> state
+    # cache starts empty and is reloaded when it can be.
+    _ -> :error
   end
 end

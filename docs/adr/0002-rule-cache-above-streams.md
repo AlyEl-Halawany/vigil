@@ -20,6 +20,11 @@ stream supervisor.
 - If the cache dies, the streams are restarted behind it. That sounds expensive
   and is the point: a stream running with no rules would silently stop alerting,
   and a restart with a clean window is the cheaper failure.
-- The cache is a single writer, so a rule change during a reload is either in the
-  old set or the new one, never half of each.
+- A reload reads the new set before it clears the old one, so a database failure
+  during a reload leaves the previous rules in place. Stale rules are better than
+  none: a stream with no rules stops alerting without saying so. The swap itself
+  is a clear and refill rather than an atomic exchange, so a reader can observe an
+  empty set for the length of one ETS insert loop. That is a microsecond window on
+  a path that only runs when a rule changes, and it is written down here rather
+  than described as atomic because it is not.
 - Rules are never only in memory. A restart is a reload, not a loss.
