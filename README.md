@@ -188,10 +188,11 @@ what that decision bought.
 mix test
 ```
 
-25 tests. They cover the ingest path (accepted, per-device 429 with a suspended
+27 tests. They cover the ingest path (accepted, per-device 429 with a suspended
 stream and a second device unaffected, 422 for a non-number), stream behaviour
 (windowing, counters, breach timing including a zero-second window), rule cache
-(loads at boot, reloads on change, survives being killed), alerts (fire, resolve,
+(loads at boot, reloads on change, survives being killed, and keeps its rules
+when a reload's query fails), alerts (fire, resolve,
 state transitions), notification delivery (every notifier sees it, a raising one
 does not stop the next), and the dashboard (empty page, adding a rule, toggling
 one, a broadcast alert appearing).
