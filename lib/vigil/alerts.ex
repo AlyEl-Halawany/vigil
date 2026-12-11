@@ -44,7 +44,9 @@ defmodule Vigil.Alerts do
     import Ecto.Query
 
     from(a in Alert,
-      where: a.rule_id == ^rule.id and a.device_id == ^device_id and a.metric == ^metric and a.state == "firing"
+      where:
+        a.rule_id == ^rule.id and a.device_id == ^device_id and a.metric == ^metric and
+          a.state == "firing"
     )
     |> Repo.all()
     |> Enum.each(fn alert ->
@@ -52,8 +54,11 @@ defmodule Vigil.Alerts do
       |> Alert.changeset(%{state: "resolved", resolved_at: DateTime.utc_now()})
       |> Repo.update()
       |> case do
-        {:ok, updated} -> broadcast(updated)
-        {:error, changeset} -> Logger.error("could not resolve alert: #{inspect(changeset.errors)}")
+        {:ok, updated} ->
+          broadcast(updated)
+
+        {:error, changeset} ->
+          Logger.error("could not resolve alert: #{inspect(changeset.errors)}")
       end
     end)
   end

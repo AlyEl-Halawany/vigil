@@ -20,10 +20,14 @@ defmodule VigilWeb.Router do
     get "/", PageController, :home
   end
 
-  # Other scopes may use custom stacks.
-  # scope "/api", VigilWeb do
-  #   pipe_through :api
-  # end
+  # The ingest path. No session, no CSRF token: this is called by devices, and
+  # a device has no browser to hold a cookie.
+  scope "/api", VigilWeb do
+    pipe_through :api
+
+    post "/ingest", IngestController, :create
+    get "/streams", IngestController, :streams
+  end
 
   # Enable LiveDashboard in development
   if Application.compile_env(:vigil, :dev_routes) do

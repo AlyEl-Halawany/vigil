@@ -42,7 +42,10 @@ defmodule Vigil.Ingest.Stream do
 
   def start_link(%{key: key} = spec) do
     spec = registry_value(spec)
-    GenServer.start_link(__MODULE__, spec, name: {:via, Registry, {Vigil.Ingest.Registry, key, spec}})
+
+    GenServer.start_link(__MODULE__, spec,
+      name: {:via, Registry, {Vigil.Ingest.Registry, key, spec}}
+    )
   end
 
   def via({device_id, metric} = key) do
