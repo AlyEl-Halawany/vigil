@@ -5,6 +5,9 @@ defmodule Vigil.Application do
 
   use Application
 
+  # rest_for_one: the components below depend on the ones above them. If the
+  # rule cache dies, the streams that read it restart too; if the registry
+  # dies, everything that looks processes up restarts.
   @impl true
   def start(_type, _args) do
     children = [
@@ -12,15 +15,27 @@ defmodule Vigil.Application do
       Vigil.Repo,
       {DNSCluster, query: Application.get_env(:vigil, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Vigil.PubSub},
-      # Start a worker by calling: Vigil.Worker.start_link(arg)
-      # {Vigil.Worker, arg},
+
+      # How an ingest call finds the process for a stream without a lookup
+      # table of its own.
+      {Registry, keys: :unique, name: Vigil.Ingest.Registry},
+
+      # Rules are loaded from the database before any stream evaluates a
+      # sample. Under rest_for_one a crashed cache takes the streams with it,
+      # and they come back with the rules already in place.
+      Vigil.Alerts.RuleCache,
+
+      # One child per stream, started on demand.
+      {DynamicSupervisor, name: Vigil.Ingest.StreamSupervisor, strategy: :one_for_one},
+
+      # Alert notification work, so a slow notifier never blocks a stream.
+      {Task.Supervisor, name: Vigil.Alerts.TaskSupervisor},
+
       # Start to serve requests, typically the last entry
       VigilWeb.Endpoint
     ]
 
-    # See https://hexdocs.pm/elixir/Supervisor.html
-    # for other strategies and supported options
-    opts = [strategy: :one_for_one, name: Vigil.Supervisor]
+    opts = [strategy: :rest_for_one, name: Vigil.Supervisor]
     Supervisor.start_link(children, opts)
   end
 
