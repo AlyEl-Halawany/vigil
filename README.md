@@ -60,7 +60,7 @@ curl -X POST localhost:4000/api/ingest \
 | Status | Meaning |
 | --- | --- |
 | 202 | the stream took the sample |
-| 429 | that stream is over its queue limit and is shedding load; retry with backoff |
+| 429 | that stream is over its queue limit and is shedding load; retry after the `retry-after` header |
 | 422 | the body is missing a field or `value` is not a number |
 | 500 | the sample could not be handed to the stream |
 
@@ -214,6 +214,18 @@ Stated plainly rather than implied:
   routing per device or a shared stream assignment; nothing here does that.
 - No retention policy on `alerts`; the table grows. A real deployment would
   partition or prune it.
+
+## Limits that are design decisions, not gaps
+
+- **Rules are per metric, not per device.** `temperature gt 30` applies to every
+  device reporting temperature. Per-device rules would need a device column on
+  the rule and a second index on the cache; that is a small change and it is not
+  in, because a fleet-wide threshold is what the service was asked to do.
+- **A stream restart resets breach state.** A device that is still in breach when
+  its stream crashes fires a new alert row when the new stream sees the next
+  sample. Two rows for one incident is the cost of keeping the window in the
+  process rather than in the database, and it is the right trade: the alternative
+  is a write on every sample.
 
 ## Licence
 

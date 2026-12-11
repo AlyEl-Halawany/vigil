@@ -26,3 +26,6 @@ next one still runs.
   the alert firing.
 - Notifiers are a behaviour, so swapping the log implementation for a real one is
   a config change.
+- Breach state lives in the stream process, so a crashed stream loses it: a device
+  still in breach after a restart produces a second firing row for one incident.
+  Keeping that state in the database instead would mean a write on every sample.
