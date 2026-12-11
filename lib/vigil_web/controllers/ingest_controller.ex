@@ -24,6 +24,7 @@ defmodule VigilWeb.IngestController do
 
         {:error, :overloaded} ->
           conn
+          |> put_resp_header("retry-after", "1")
           |> put_status(:too_many_requests)
           |> json(%{
             error: "overloaded",

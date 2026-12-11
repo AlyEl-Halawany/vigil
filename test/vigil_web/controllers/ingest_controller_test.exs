@@ -71,6 +71,7 @@ defmodule VigilWeb.IngestControllerTest do
     # The busy device is told to back off.
     busy_conn = post(conn, "/api/ingest", %{device_id: busy, metric: "temperature", value: 1})
     assert json_response(busy_conn, 429)["error"] == "overloaded"
+    assert get_resp_header(busy_conn, "retry-after") == ["1"]
 
     # The quiet device is a different process, so its sample still lands.
     quiet_conn = post(conn, "/api/ingest", %{device_id: quiet, metric: "temperature", value: 1})
