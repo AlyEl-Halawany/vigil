@@ -1,12 +1,11 @@
 import Config
 
 # Configure your database
+# DATABASE_URL wins when it is set. Without it, the local instance on 5433 is
+# assumed, which is the one this was developed against.
 config :vigil, Vigil.Repo,
-  username: "postgres",
-  password: "postgres",
-  port: 5433,
-  hostname: "localhost",
-  database: "vigil_dev",
+  url:
+    System.get_env("DATABASE_URL") || "postgres://postgres:postgres@localhost:5433/vigil_dev",
   stacktrace: true,
   show_sensitive_data_on_connection_error: true,
   pool_size: 10
