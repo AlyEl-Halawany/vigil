@@ -17,7 +17,7 @@ defmodule VigilWeb.Router do
   scope "/", VigilWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    live "/", DashboardLive, :index
   end
 
   # The ingest path. No session, no CSRF token: this is called by devices, and
