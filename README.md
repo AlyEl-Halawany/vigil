@@ -7,10 +7,10 @@ alerts. A LiveView dashboard shows what is streaming and what is on fire.
 
 ![The dashboard with eight live streams, firing and resolved alerts, and the rule table](docs/dashboard.png)
 
-The screenshot is the real dashboard in a browser against the dev server: eight
-streams (four devices, temperature and pressure), alerts firing when a value
-crosses `temperature gt 30` and resolving when it comes back, and the rule table
-the page edits.
+The screenshot is the real dashboard in a browser against the dev server: nine
+streams across four devices (temperature and pressure everywhere, battery on
+one), three alerts firing and one that fired and resolved when its reading came
+back inside the threshold, and the rule table the page edits.
 
 ## What is here
 
